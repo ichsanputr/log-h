@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple PnL Tracker</title>
+  <style>
+    body{font-family:Segoe UI,Roboto,Arial;margin:18px;color:#111}
+    .card{max-width:720px;margin:0 auto;padding:18px;border:1px solid #e2e8f0;border-radius:8px}
+    label{display:block;margin-bottom:6px;font-weight:600}
+    input[type=number]{padding:8px;width:140px;margin-right:8px}
+    button{padding:8px 12px;margin-right:6px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border-bottom:1px solid #e6edf3;padding:8px;text-align:left}
+    .meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+    .chip{padding:8px 10px;border-radius:6px;background:#f1f5f9}
+    .negative{color:#b91c1c}
+    .positive{color:#0b6b0b}
+    .muted{color:#556}
+    .right{text-align:right}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Simple PnL Tracker (each trade = 30,000 IDR)</h2>
+    <p class="muted">Enter percent per trade (use negative for loss). Records are saved in localStorage.</p>
+
+    <div>
+      <label for="percent">Percent (e.g. -5 or 2.5)</label>
+      <input id="percent" type="number" step="0.1" placeholder="-5" />
+      <button id="add">Add Trade</button>
+      <button id="clear">Clear All</button>
+    </div>
+
+    <div class="meta">
+      <div class="chip"><strong>Total Trades:</strong> <span id="count">0</span></div>
+      <div class="chip"><strong>Total PnL:</strong> <span id="total">0</span> IDR</div>
+      <div class="chip"><strong>Average %:</strong> <span id="avg">0</span>%</div>
+    </div>
+
+    <table id="trades">
+      <thead>
+        <tr><th>#</th><th>Percent</th><th>Amount (IDR)</th><th>When</th><th class="right">Actions</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    const TRADE_SIZE = 30000;
+    const LS_KEY = 'pnl_trades_v1';
+
+    const el = id => document.getElementById(id);
+    const percentInput = el('percent');
+    const addBtn = el('add');
+    const clearBtn = el('clear');
+    const tbody = document.querySelector('#trades tbody');
+    const countEl = el('count');
+    const totalEl = el('total');
+    const avgEl = el('avg');
+
+    function loadTrades(){
+      try{const raw = localStorage.getItem(LS_KEY); return raw?JSON.parse(raw):[];}catch(e){return []}
+    }
+
+    function saveTrades(list){ localStorage.setItem(LS_KEY, JSON.stringify(list)); }
+
+    function render(){
+      const trades = loadTrades();
+      tbody.innerHTML = '';
+      let total = 0;
+      trades.forEach((t,i)=>{
+        const tr = document.createElement('tr');
+        const amt = Math.round((t.percent/100) * TRADE_SIZE);
+        total += amt;
+
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td class="${t.percent<0?'negative':'positive'}">${t.percent}%</td>
+          <td>${amt.toLocaleString('id-ID')}</td>
+          <td>${new Date(t.when).toLocaleString()}</td>
+          <td class="right"><button data-i="${i}" class="del">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      countEl.textContent = trades.length;
+      totalEl.textContent = total.toLocaleString('id-ID');
+      avgEl.textContent = trades.length?((trades.reduce((s,t)=>s+t.percent,0)/trades.length).toFixed(2)):0;
+    }
+
+    addBtn.addEventListener('click', ()=>{
+      const pct = parseFloat(percentInput.value);
+      if(Number.isNaN(pct)){ alert('Please enter a valid percent.'); percentInput.focus(); return; }
+      const trades = loadTrades();
+      trades.unshift({percent:pct, when: Date.now()});
+      saveTrades(trades);
+      percentInput.value = '';
+      render();
+    });
+
+    tbody.addEventListener('click', e=>{
+      if(e.target.classList.contains('del')){
+        const i = Number(e.target.dataset.i);
+        const trades = loadTrades();
+        trades.splice(i,1);
+        saveTrades(trades);
+        render();
+      }
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      if(!confirm('Clear all trades?')) return;
+      localStorage.removeItem(LS_KEY);
+      render();
+    });
+
+    // initial render
+    render();
+  </script>
+</body>
+</html>
